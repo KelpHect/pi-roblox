@@ -1,0 +1,52 @@
+schema: 1
+on:
+  push: {}
+  pull_request: {}
+jobs:
+  windows:
+    runs_on: { os: windows, labels: [egress] }
+    resources: { cpu: 4, memory: "8GiB", disk: "20GiB" }
+    timeout: 40m
+    env:
+      npm_config_cache: C:/cache/npm
+    cache:
+      - name: npm-windows
+        class: downloads
+        key: "npm-windows-${{ hash_files('package-lock.json') }}"
+        paths: [/cache/npm]
+    steps:
+      - id: node
+        run: |
+          curl.exe -fsSL -o node.zip https://nodejs.org/dist/v22.19.0/node-v22.19.0-win-x64.zip
+          if ((Get-FileHash node.zip).Hash -ne 'ea3fad0e67a991d8477d8c01344b56e69c676ccb733f065b22436994b1253f86') { throw 'node.zip is not the expected file' }
+          New-Item -ItemType Directory C:/node | Out-Null
+          C:/Windows/System32/tar.exe -xf node.zip -C C:/node --strip-components 1
+          Remove-Item node.zip
+      - id: install
+        run: |
+          $env:PATH = "C:\node;$env:PATH"
+          npm ci
+      - id: typecheck
+        run: |
+          $env:PATH = "C:\node;$env:PATH"
+          npm run typecheck
+      - id: test
+        run: |
+          $env:PATH = "C:\node;$env:PATH"
+          npm test
+      - id: coverage
+        run: |
+          $env:PATH = "C:\node;$env:PATH"
+          npm run test:coverage
+      - id: audit
+        run: |
+          $env:PATH = "C:\node;$env:PATH"
+          npm run audit:prod
+      - id: package
+        run: |
+          $env:PATH = "C:\node;$env:PATH"
+          npm run verify:package
+      - id: smoke
+        run: |
+          $env:PATH = "C:\node;$env:PATH"
+          npm run smoke:pack
